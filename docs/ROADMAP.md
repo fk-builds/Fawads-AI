@@ -26,7 +26,10 @@ M4 is the go/no-go milestone. If M4 fails on a real NAT'd network, we revisit th
 ## Phase 0 — Foundations (≈1 week)
 
 **Build**
-1. Monorepo restructure: `git mv` app into `android/` (history preserved) **or** sibling layout — per approval Q4
+1. **P0-0 reconcile trees** (blocking): get the phone's working copy into git on a `phone-sync`
+   branch, diff vs `app/`, merge without losing local-only code → `docs/BASELINE.md`.
+2. Repo setup: `desktop/` added as a **sibling**; `app/` stays at the repo root (approval #4) — no `git mv`,
+   no Android source edits in this phase.
 2. `shared/protocol/messages.schema.json` (envelope + all 16 message types) + `codegen.py`
    → `desktop/net/protocol.py`, `android/.../remote/Protocol.kt`
 3. `cloud/supabase/`: config, `0001_init.sql` (profiles, devices, pairing_codes),

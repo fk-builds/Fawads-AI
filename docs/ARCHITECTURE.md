@@ -270,10 +270,14 @@ machine with a chat interface. Treated that way:
 
 **Deny-list — hard-coded, not configurable from the model, checked in `policy.py` before any tool runs**
 
-- Financial apps/sites/processes: banks, wallets, brokerage, UPI/Paytm/Stripe/PayPal windows,
-  `*.bank.*`, crypto exchanges. Match on process name, window title, and URL host.
-- Any field typed `type=password` / `autocomplete=one-time-code`, OTP dialogs, 2FA prompts,
-  Windows credential prompts, CAPTCHA solvers.
+- **Financial surfaces (approval #5, verbatim):** banking applications, **Easypaisa, JazzCash**,
+  payment wallets, brokerage/trading accounts and any financial-transaction interface — as installed
+  apps, window titles, process names and URL hosts (`*.bank.*`, `easypaisa*`, `jazzcash*`, exchanges).
+- **OTP/2FA screens, password managers** (LastPass/Bitwarden/1Password/KeePass), Windows credential
+  prompts, any field typed `type=password` / `autocomplete=one-time-code`, CAPTCHA solvers.
+- **Personal documents & excluded folders (approval #5):** `Documents`, `Desktop`, `Downloads`, photo
+  libraries and anything the user adds to Settings → Excluded folders are outside the file jail by
+  default (`shared/policy/protected_paths.json`); read-outside-jail and any delete are `confirm`.
 - Anything that spends money or changes a payment/billing state, including "click Buy".
 - Antivirus, firewall, UAC consent dialogs, `secpol`, registry write, `format`, `diskpart`,
   `cipher`, account/user management, endpoint-protection UIs.
@@ -286,7 +290,7 @@ machine with a chat interface. Treated that way:
 | Mode | Meaning | Default for |
 |---|---|---|
 | `allow` | runs silently, logged | read-only: screen read, list files, web search, launch app, volume |
-| `confirm` | phone + desktop show Allow/Deny, 60s timeout = deny | file write/delete, install/run executable, send message, browser login-button clicks, power actions |
+| `confirm` | phone + desktop show Allow/Deny, 60s timeout = deny | **conservative default (approval #3): file deletion, modification in protected locations, sending messages, uploading files, installing software, and anything potentially destructive** |
 | `deny` | refused, told to the user | everything on the deny-list |
 
 **Identity & transport**
@@ -299,8 +303,12 @@ machine with a chat interface. Treated that way:
 - Messages HMAC-signed with the device token; replay window 30s; `task_version` monotonic so a stale
   cancel/replay can't resurrect a finished task.
 - Secrets: desktop → Windows Credential Manager (`keyring`); Android → existing
-  `EncryptedSharedPreferences` (AES-256-GCM, already in `util/Prefs.kt`). Gemini key is **never** in
-  the APK, the repo, or bundled in the installer. Cloud holds only what the user explicitly syncs.
+  `EncryptedSharedPreferences` (AES-256-GCM, already in `util/Prefs.kt`). **No permanent Gemini key is
+  embedded in the APK (clarification B):** a Supabase credential broker returns short-lived scoped
+  credentials (or proxies the Live socket) and clients keep the value in RAM for ≤15 min. Verified on
+  2026-10-16: no key was ever committed (`git log --all -S AIzaSy` is empty) and `GeminiLiveClient`
+  already reads `prefs.apiKey`; a build-time secret scan keeps it that way. Cloud holds only what the
+  user explicitly syncs.
 - Kill switches: (a) system-wide tray toggle "Agent paused", (b) phone STOP button, (c)
   `Ctrl+Alt+F` global hotkey, (d) server-side `devices.revoked_at`, (e) physical: closing the lid /
   locking the workstation cancels running tasks (session-lock hook).
@@ -317,15 +325,17 @@ machine with a chat interface. Treated that way:
 
 ```
 Fawads-AI/
-├── android/                     ← existing app (moved at Phase 0, git mv, history preserved)
-│   ├── app/src/main/java/com/fawads/ai/…     (existing + remote/, ui/remote/, agent/)
-│   └── scripts/                              (existing phone build tooling)
-├── desktop/                     ← new Python/Qt agent (§3)
+├── app/, scripts/, gradle*      ← Android app STAYS AT REPO ROOT (approval #4): no move/restructure
+│   │                             until its build, CI and dependencies are verified against a
+│   │                             reconciled tree (PHASE-0 P0-0). New code lands later under
+│   └── …/remote/, ui/remote/   (Phase 4; Phase 0 touches nothing here)
+├── desktop/                     ← new Python/Qt agent (§3), developed as a sibling
 ├── shared/
 │   ├── protocol/                ← JSON Schema (envelope + all message types)  ── single source of truth
 │   │   ├── messages.schema.json
 │   │   ├── tools.schema.json
-│   │   └── codegen.py           → desktop/core/../net/protocol.py, android/…/agent/Protocol.kt
+│   │   └── codegen.py           → desktop/fawads_desktop/net/protocol.py + shared/protocol/gen/Protocol.kt
+│   │                             (Phase 0: generated Kotlin lives in shared/, NOT wired into app/)
 │   └── prompts/                 persona + system prompt + per-personality variants (shared text)
 ├── cloud/
 │   ├── supabase/config.toml
@@ -345,7 +355,7 @@ registered schema + its own unit test. No 2000-line `agent.py`.
 
 | # | Phase | Delivered | Gate (must be true before next phase) | Est. |
 |---|---|---|---|---|
-| 0 | **Foundations** | monorepo restructure (`git mv android/`), `shared/protocol` v1 + codegen, cloud project + migrations + RLS, Supabase Auth | schema compiles for Python+Kotlin; 2 devices pair; RLS test: user A cannot read user B rows | 1 wk |
+| 0 | **Foundations** | reconcile local↔git tree, add `desktop/` as sibling (**no move of `app/`**), `shared/protocol` v1 + codegen, cloud project + migrations + RLS + pairing, acceptance tests | see `docs/PHASE-0.md` §5 (17 criteria) | 4–6 d |
 | 1 | **Desktop voice core** | PySide6 window, Gemini Live session, openWakeWord, Piper/Whisper fallback, orb + activity log UI (mirrors mobile look) | speak "what time is it" → heard answer, wake word works with mic muted-to-cloud, 30-min session no drift | 1 wk |
 | 2 | **Tool layer (local)** | apps, windows, files (jail), input, system (volume/power), screen capture — each with `expect` verification | scripted demo: open Notepad → type → save → verify file exists → close; kill switch stops mid-plan | 1.5 wk |
 | 3 | **Agent loop** | intent→plan→policy→execute→verify→replan, SQLite journal, task history UI, consent flow | a 3-step instruction completes with evidence; an intentionally-broken step retries then escalates to the human | 1.5 wk |
@@ -412,6 +422,19 @@ No service is required that we cannot replace: the protocol is vendor-neutral (s
 | **Scope creep** | JARVIS is a horizon, not a release | phases 0–4 = "useful"; anything else waits |
 
 ---
+
+## 12b. Approval record (conditional approval received 2026-10-16)
+
+| # | Clarification | Where it is now enforced |
+|---|---|---|
+| 1 | Supabase approved **conditional on verifying connection/auth/config** | verified live: connector authenticated, 2 projects listed (`shehzad-auto-tuning` ACTIVE_HEALTHY in ap-south-1, `supabase-erin-chair` INACTIVE); admin tools for migrations/functions/secrets available. Phase 0 asks you to approve a dedicated `fawads-ai` project in ap-south-1 |
+| 2 | Same Gemini voice/persona on both clients, shared identity, synced context | `shared/identity/persona.md` + `identity.json` compiled into both clients; `conversation_turns` + rolling summary (§6) |
+| 3 | Conservative consent; never bypass permissions | `confirm` row above + `tool_permissions` seeded per-tool; §11 of `docs/PHASE-0.md` tests it with no LLM present |
+| 4 | Android stays at repo root; `desktop/` sibling; no restructure until build/CI/deps verified | §8 updated; Phase 0 modifies **zero** files under `app/` |
+| 5 | Personal deny-list (banks, Easypaisa, JazzCash, wallets, brokers, OTP/2FA, password managers, financial UIs) + personal documents/excluded folders | §7.1 deny-list bullets + `shared/policy/{denylist,protected_paths}.json` |
+| A | Real offline fallback; do not claim full offline AI | capability levels L0/L1/L2/L2b in `docs/PHASE-0.md` §1A — offline **voice** yes and measured, offline **agent** no |
+| B | No permanent Gemini key in the APK; explain the strategy | §7.1 secrets bullet + `docs/PHASE-0.md` §1B (broker contract, B-1 token / B-2 relay spike, secret-scan build test) |
+| C | Phase 0 = validation, protocol, repo, migrations, pairing, acceptance tests | `docs/PHASE-0.md` §2 (9 tasks), §3 (exact files), §5 (17 criteria) |
 
 ## 13. What I need from you to start
 
