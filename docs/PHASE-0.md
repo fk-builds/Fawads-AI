@@ -78,10 +78,13 @@ spike + tests** only.
 
 ## 2. Phase 0 checklist (9 tasks, in order)
 
-- [ ] **P0-0 Reconcile trees** *(blocking)*: get your phone copy into git (see §4 step 1). Diff
-      `app/`, list the untracked modules (`voice/`, `tts/`), commit them on a `phone-sync` branch,
-      then merge to `arena/65b52796-fawads-ai`. Record the canonical `compileSdk`, deps and any
-      local-only code in `docs/BASELINE.md`.
+- [ ] **P0-0 Reconcile trees** *(blocking, safety-gated — see `docs/PHONE-SYNC.md`)*: the phone's
+      working project is the source of truth; the GitHub tree must not overwrite it. Run the
+      scripted procedure `inspect -> backup -> stage -> scrub -> scan -> review -> init -> push ->
+      intact -> gate`. Nothing may be pushed until the scanner passes and the key is rotated. After
+      the push I publish the five gate artifacts (branch+commit, structure, scan results, phone-vs-git
+      diff, original-intact proof) and only then ask to create the Supabase project. Record canonical
+      `compileSdk`, deps and local-only modules in `docs/BASELINE.md`.
 - [ ] **P0-1 Repo setup (non-destructive):** create `desktop/` (Python 3.11 venv, `pyproject.toml`,
       `pytest`, `ruff`, `mypy`, package skeleton, `config.example.toml`), `shared/protocol/`,
       `shared/identity/`, `cloud/supabase/`, `tests/acceptance/`. Add `.gitignore` entries for
@@ -162,16 +165,10 @@ matches approval #5, §8 layout now matches approval #4), `README.md` if it exis
 
 **Only you can do these:**
 
-1. **Sync your phone tree into git** (needed before anything else — your working app lives only on
-   your phone right now):
-   ```bash
-   cd ~/Fawads-AI          # your phone's project
-   git init && git remote add origin https://github.com/fk-builds/Fawads-AI.git
-   git checkout -b phone-sync && git add -A && git commit -m "sync: my working tree"
-   git push -u origin phone-sync
-   ```
-   (If `gh` auth is set, `gh auth login -p https -g ssh` first. Tell me when pushed; I will diff and
-   merge so nothing of yours is lost.)
+1. **Sync your phone tree safely** (the earlier `git add -A` suggestion is withdrawn — it would have
+   published the key, the keystore, `local.properties` and the APKs). Follow
+   **`docs/PHONE-SYNC.md`**, or upload the scrubbed archive to Drive (Option B) and let me do the git
+   work. Either way the phone's tree is never modified and never overwritten.
 2. **Rotate the leaked Google API key** (`AIzaSyA9M…`) in Google AI Studio, and give me the **new**
    key **only by pasting it into your phone's Settings screen** — not into chat, not into git.
 3. **Supabase project:** approve creating `fawads-ai` in **ap-south-1** (Mumbai — lowest latency from
