@@ -40,12 +40,24 @@ into chat, into a file that git can see, or into a commit message.
 ## Procedure (copy each block, run, read the VERIFY lines, then continue)
 
 ```bash
-# 0 — get the two scripts onto the phone (pinned commit, not a branch name)
-curl -fL -o ~/secret-scan.sh    https://raw.githubusercontent.com/fk-builds/Fawads-AI/972dadd/scripts/secret-scan.sh
-curl -fL -o ~/p0-reconcile.sh   https://raw.githubusercontent.com/fk-builds/Fawads-AI/972dadd/scripts/p0-reconcile.sh
+# 0 — get the two scripts onto the phone (read-only sparse clone; VERIFIED to work with git)
+cd ~ && rm -rf p0tools
+git clone -q --depth 1 -b arena/65b52796-fawads-ai --no-checkout https://github.com/fk-builds/Fawads-AI.git p0tools
+cd p0tools && git checkout -q arena/65b52796-fawads-ai -- scripts/secret-scan.sh scripts/p0-reconcile.sh
+cp scripts/*.sh ~/ && cd ~ && rm -rf p0tools
 sh -n ~/secret-scan.sh && sh -n ~/p0-reconcile.sh && echo "SCRIPTS PARSE OK"
+sha256sum ~/secret-scan.sh ~/p0-reconcile.sh
 ```
-> If that SHA is not yet visible, tell me and I will paste both files inline instead.
+Expected hashes (from commit `77bacd2`):
+```
+b8bff528171b18d4736289bcfb1218ba9a60d7528391ddd68187a334b53d5fbd  secret-scan.sh
+f2e7d8dc9a4c23ccf3b68a4ce5d6b8aa4eb7f49b4e7990b07eea899f5119c3e3  p0-reconcile.sh
+```
+If the hashes differ, do not run them — paste `git -C ~/p0tools log --oneline -1` back to me.
+(Alternative, not verified from my side: `curl -fL -o ~/secret-scan.sh
+https://raw.githubusercontent.com/fk-builds/Fawads-AI/77bacd2694d90dece540dce1a144269d64c6f50f/scripts/secret-scan.sh`
+— my sandbox cannot reach raw.githubusercontent.com, so I could not test that URL; the clone path above
+I did test.)
 
 ```bash
 # 1 — INSPECT: read-only. Prints tree size, existing .git, branch/HEAD/remotes,
