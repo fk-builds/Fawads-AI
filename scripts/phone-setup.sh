@@ -37,9 +37,9 @@ ARCHIVES=(
 )
 
 C_G="\033[32m"; C_R="\033[31m"; C_Y="\033[33m"; C_D="\033[2m"; C_0="\033[0m"
-info() { printf '%s==>%s %s\n' "$C_G" "$C_0" "$*"; }
-warn() { printf '%swarn%s %s\n' "$C_Y" "$C_0" "$*"; }
-die()  { printf '%sFAIL%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
+info() { printf '%b==>%b %s\n' "$C_G" "$C_0" "$*"; }
+warn() { printf '%bwarn%b %s\n' "$C_Y" "$C_0" "$*"; }
+die()  { printf '%bFAIL%b %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
 
 CHECK_ONLY=0
 SKIP_UPDATE=0
@@ -70,7 +70,7 @@ if [ -n "${RAM_KB:-}" ] && [ "$RAM_KB" -lt 3000000 ]; then
   warn "RAM kam hai ($((RAM_KB/1024)) MB). Build ke waqt 'Logcat/Termux' ke alawa sab band karein; low-memory flag use karein."
 fi
 
-FREE_MB=$(df -Pm "$HOME" | awk 'NR==2{print $4}')
+FREE_MB=$(df -Pk "$HOME" | awk 'NR==2{printf "%d", $4/1024}')
 if [ -n "${FREE_MB:-}" ] && [ "$FREE_MB" -lt 3000 ]; then
   warn "Jagah kam hai: ${FREE_MB}MB free in \$HOME. Setup ke liye ~3GB chahiye (SDK + Gradle cache + build)."
 fi
@@ -104,18 +104,30 @@ fetch() { # fetch <name> <url> <sha256>
   local name="$1" url="$2" want="$3" out="$CACHE_DIR/$name"
   if [ -f "$out" ] && [ -n "$want" ]; then
     if [ "$(sha256sum "$out" | awk '{print $1}')" = "$want" ]; then
-      printf '   %s[cached]%s %s\n' "$C_D" "$C_0" "$name"; return 0
+      printf '   %b[cached]%b %s\n' "$C_D" "$C_0" "$name"; return 0
     fi
     warn "Checksum mismatch — $name dobara download ho raha hai"
     rm -f "$out"
   fi
-  [ -f "$out" ] && [ -z "$want" ] && { printf '   %s[cached]%s %s\n' "$C_D" "$C_0" "$name"; return 0; }
+  [ -f "$out" ] && [ -z "$want" ] && { printf '   %b[cached]%b %s\n' "$C_D" "$C_0" "$name"; return 0; }
   info "download $name"
   curl -fL --retry 3 --continue-at - -o "$out" "$url" || die "Download fail: $url"
   if [ -n "$want" ]; then
     local got; got="$(sha256sum "$out" | awk '{print $1}')"
     [ "$got" = "$want" ] || die "SHA-256 mismatch for $name (got $got) — install ko roka gaya, safe rahein."
   fi
+}
+
+download_all() {
+  local entry name url sha marker
+  for entry in "${ARCHIVES[@]}"; do
+    IFS='|' read -r name url sha marker <<<"$entry"
+    if [ -e "$SDK_DIR/$marker" ]; then
+      printf '   %s[skip]%s %s (already installed)\n' "$C_D" "$C_0" "$name"
+      continue
+    fi
+    fetch "$name" "$url" "$sha"
+  done
 }
 
 # ───────────────────────────── 3. extract ─────────────────────────────
@@ -126,7 +138,7 @@ extract_all() {
     IFS='|' read -r name url sha marker <<<"$entry"
     dest="$SDK_DIR/$marker"
     if [ -e "$dest" ]; then
-      printf '   %s[done]%s %s\n' "$C_D" "$C_0" "$name"; continue
+      printf '   %b[done]%b %s\n' "$C_D" "$C_0" "$name"; continue
     fi
     info "extract $name → $SDK_DIR"
     tar -C "$SDK_DIR" -xf "$CACHE_DIR/$name" || die "Extract fail: $name"
@@ -211,7 +223,7 @@ verify() {
   check() { # check <label> <cmd...>
     local label="$1"; shift
     if "$@" >/dev/null 2>&1; then
-      printf '  %s✓%s %-14s %s\n' "$C_G" "$C_0" "$label" "$($1 --version 2>/dev/null | head -1 || echo ok)"
+      printf '  %b✓%b %-14s %s\n' "$C_G" "$C_0" "$label" "$($1 --version 2>/dev/null | head -1 || echo ok)"
     else
       printf '  %s✗%s %-14s (not runnable)\n' "$C_R" "$C_0" "$label"; fail=1
     fi
@@ -220,15 +232,15 @@ verify() {
   info "Verification:"
   for tool in aapt2 zipalign apksigner d8; do
     p="$SDK_DIR/build-tools/$BUILD_TOOLS_VERSION/$tool"
-    if [ -x "$p" ]; then printf '  %s✓%s %-14s %s\n' "$C_G" "$C_0" "$tool" "$(file "$p" 2>/dev/null | sed 's/.*: //;s/,.*//' || echo present)"
-    else printf '  %s✗%s %-14s MISSING\n' "$C_R" "$C_0" "$tool"; fail=1; fi
+    if [ -x "$p" ]; then printf '  %b✓%b %-14s %s\n' "$C_G" "$C_0" "$tool" "$(file "$p" 2>/dev/null | sed 's/.*: //;s/,.*//' || echo present)"
+    else printf '  %b✗%b %-14s MISSING\n' "$C_R" "$C_0" "$tool"; fail=1; fi
   done
   if command -v java >/dev/null; then
-    printf '  %s✓%s %-14s %s\n' "$C_G" "$C_0" "java" "$(java -version 2>&1 | head -1)"
-  else printf '  %s✗%s java MISSING\n' "$C_R" "$C_0"; fail=1; fi
+    printf '  %b✓%b %-14s %s\n' "$C_G" "$C_0" "java" "$(java -version 2>&1 | head -1)"
+  else printf '  %b✗%b java MISSING\n' "$C_R" "$C_0"; fail=1; fi
   if [ -d "$SDK_DIR/platforms/android-$PLATFORM_VERSION" ]; then
     printf '  %s✓%s %-14s android-%s\n' "$C_G" "$C_0" "platform" "$PLATFORM_VERSION"
-  else printf '  %s✗%s platform MISSING (android-%s)\n' "$C_R" "$C_0" "$PLATFORM_VERSION"; fail=1; fi
+  else printf '  %b✗%b platform MISSING (android-%s)\n' "$C_R" "$C_0" "$PLATFORM_VERSION"; fail=1; fi
   [ "$fail" -eq 0 ] || die "Kuch missing hai — dobara chalayein: bash scripts/phone-setup.sh"
   echo
   info "Ready. Ab:  bash scripts/phone-build.sh"
@@ -245,6 +257,7 @@ mkdir -p "$CACHE_DIR"
 [ -d "$HOME/storage/shared" ] || warn "~/storage/shared nahi hai — 'termux-setup-storage' chalayein taake APK /sdcard/Download tak pohnche"
 
 install_packages
+download_all
 extract_all
 install_platform
 write_gradle_props
@@ -254,7 +267,7 @@ verify
 
 cat <<EOF
 
-  $C_GSetup complete.$C_0
+  ${C_G}Setup complete.${C_0}
 
   Ab build ke liye:
       bash scripts/make-keystore.sh   # ek baar, apni signing key banane ke liye

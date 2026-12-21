@@ -98,6 +98,9 @@ android {
 
     kotlinOptions {
         jvmTarget = '17'
+        // ImageProxy.getImage() (CameraX) is @RequiresOptIn=ERROR; FaceCamera uses it for
+        // the ML Kit face-lock frames. Opting in here keeps future camera code working too.
+        freeCompilerArgs += ['-opt-in=androidx.camera.core.ExperimentalGetImage']
     }
 
     buildFeatures {

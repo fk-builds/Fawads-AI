@@ -1,7 +1,9 @@
 package com.fawads.ai.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Context
+import android.graphics.Path
 import android.os.Bundle
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
@@ -43,8 +45,30 @@ class AccessibilityHelperService : AccessibilityService() {
 
     fun closeCurrentApp() = performGlobalAction(GLOBAL_ACTION_HOME)
     fun goBack() = performGlobalAction(GLOBAL_ACTION_BACK)
-    fun scrollDown() = performGlobalAction(GLOBAL_ACTION_SCROLL_FORWARD)
-    fun scrollUp() = performGlobalAction(GLOBAL_ACTION_SCROLL_BACKWARD)
+    fun scrollDown(): Boolean = swipe(-0.25f)
+    fun scrollUp(): Boolean = swipe(0.25f)
+
+    /**
+     * Android exposes no GLOBAL_ACTION_SCROLL_* constant, so scrolling is done with a real
+     * synthesized gesture (API 24+; minSdk here is 26).
+     */
+    private fun swipe(deltaFraction: Float): Boolean {
+        return try {
+            val metrics = resources.displayMetrics
+            val x = metrics.widthPixels / 2f
+            val midY = metrics.heightPixels / 2f
+            val path = Path().apply {
+                moveTo(x, midY)
+                lineTo(x, midY + deltaFraction * metrics.heightPixels)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
+                .build()
+            dispatchGesture(gesture, null, null)
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     fun clickOnText(text: String) {
         findNode(text)?.let {
