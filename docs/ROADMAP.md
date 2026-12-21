@@ -101,9 +101,13 @@ phone in the UI kills remote control within one heartbeat.
   `docs/PLAYSTORE.md` are handled deliberately.
 - No feature beyond Phase 4 until M4 is demonstrated on real hardware.
 
-## Open questions blocking Phase 0 (see ARCHITECTURE §13)
-1. Supabase vs self-hosted relay
-2. Same Gemini voice on desktop or separate
-3. Consent default: conservative (recommended) vs permissive
-4. Monorepo move `android/` vs sibling folder
-5. Your personal deny-list entries (apps/sites never to touch)
+## Approval status (2026-10-16)
+
+Conditionally approved: all five questions answered (Supabase with verified connection, one shared
+Gemini persona + synced context, conservative consent, Android stays at repo root with `desktop/` as a
+sibling, named personal deny-list) plus three mandatory clarifications (real offline fallback without
+claiming offline AI, no permanent key in the APK, Phase 0 scope = validation only).
+Plan of record: `docs/PHASE-0.md` (§2 tasks, §3 exact files, §4 external setup, §5 17 criteria).
+
+Still needed before Phase 0 starts: **(a)** your phone tree pushed to `phone-sync` (P0-0 — it contains
+code never committed), **(b)** approval to create the `fawads-ai` Supabase project in ap-south-1.

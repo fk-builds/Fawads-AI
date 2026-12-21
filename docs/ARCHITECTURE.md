@@ -438,14 +438,20 @@ No service is required that we cannot replace: the protocol is vendor-neutral (s
 
 ## 13. What I need from you to start
 
-Answer these and I begin Phase 0 (nothing else is blocking):
+**Status: conditionally approved (2026-10-16).** Q1–Q5 and the A/B/C clarifications are answered and
+encoded in §12b and `docs/PHASE-0.md`. Only two inputs remain before Phase 0 can start: the
+`phone-sync` tree (P0-0) and your go-ahead to create the `fawads-ai` Supabase project in ap-south-1.
 
 1. **Cloud:** Supabase (recommended — already connected) or a self-hosted Go/Node relay you own?
 2. **Desktop voice vendor:** keep Gemini Live on the desktop too (consistent persona, one prompt), or
    desktop gets a different TTS voice?
 3. **Consent default:** conservative (`confirm` for file writes + messages) or permissive?
    *My recommendation: conservative — flips to permissive per-tool later from the UI.*
-4. **Phase 0 monorepo move:** OK to `git mv` the Android app into `android/` (history preserved, CI
-   paths updated), or keep the app at the repo root and put the desktop agent in a sibling folder?
+4. ~~Phase 0 monorepo move~~ **ANSWERED (#4):** `app/` stays at the repo root, `desktop/` is a
+   sibling, no restructure until build/CI/dependencies are verified on a reconciled tree.
+6. **NEW, blocking (P0-0):** push your phone's working tree to a `phone-sync` branch before I create
+   any cloud resource — `docs/PHASE-0.md` §4 has the commands. Your local copy currently holds code
+   that was never committed (its own `MainActivity` update UI, extra voice/TTS modules), and it has
+   the hardcoded key that must be rotated.
 5. **Anything on the deny-list you want added by name** (specific apps/sites that must never be
    touched), and any tool you want hard-denied permanently.
